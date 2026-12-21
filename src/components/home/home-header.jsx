@@ -16,7 +16,11 @@ export function HomeHeader({
         <Text maxFontSizeMultiplier={1.3} style={styles.label}>
           DELIVERING TO
         </Text>
-        <Text maxFontSizeMultiplier={1.3} style={styles.userName}>
+        <Text
+          ellipsizeMode="tail"
+          maxFontSizeMultiplier={1.3}
+          numberOfLines={1}
+          style={styles.userName}>
           {userName}
         </Text>
       </View>
@@ -61,7 +65,10 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   deliveryBlock: {
+    flex: 1,
+    minWidth: 0,
     gap: 3,
+    paddingRight: 12,
   },
   label: {
     fontFamily: AppFonts.semibold,
@@ -70,6 +77,8 @@ const styles = StyleSheet.create({
     color: Brand.textMuted,
   },
   userName: {
+    maxWidth: 160,
+    flexShrink: 1,
     fontFamily: AppFonts.bold,
     fontSize: 17,
     lineHeight: 22,

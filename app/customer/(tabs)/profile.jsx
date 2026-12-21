@@ -317,7 +317,7 @@ export default function CustomerProfileScreen() {
     setIsLoggingOut(false);
     showToast({
       message: remoteFailed ? 'Logged out; server sign-out failed.' : 'Logged out',
-      type: 'info',
+      type: remoteFailed ? 'error' : 'success',
     });
     router.replace('/login');
   }, [dispatch, isLoggingOut, showToast]);

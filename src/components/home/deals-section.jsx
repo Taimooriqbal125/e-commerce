@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { AppFonts } from '@/constants/fonts';
@@ -44,16 +44,16 @@ export function DealsSection({ deals = [], onAdd }) {
                   {deal.items.map((item) => `${item.name} ×${item.quantity}`).join(' · ')}
                 </Text>
               ) : null}
-              <TouchableOpacity
+              <Pressable
                 accessibilityLabel={`Add deal ${deal.name} to cart`}
                 accessibilityRole="button"
+                hitSlop={8}
                 onPress={() => onAdd?.(deal)}
                 style={styles.addButton}>
-                <Ionicons color={Brand.primary} name="add" size={17} />
                 <Text maxFontSizeMultiplier={1.3} style={styles.addButtonText}>
-                  Add Deal
+                  + Add
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
         ))}
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
     borderWidth: 1,
     borderColor: Brand.border,
-    borderRadius: 15,
+    borderRadius: 12,
     overflow: 'hidden',
     backgroundColor: Brand.surface,
   },
@@ -130,15 +130,14 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   addButton: {
-    minHeight: 34,
-    alignSelf: 'flex-end',
-    paddingHorizontal: 11,
-    borderRadius: 999,
-    backgroundColor: Brand.peach,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    alignSelf: 'flex-end',
     gap: 3,
+    paddingVertical: 6,
+    paddingHorizontal: 9,
+    borderRadius: 999,
+    backgroundColor: Brand.peach,
     marginTop: 10,
   },
   addButtonText: {

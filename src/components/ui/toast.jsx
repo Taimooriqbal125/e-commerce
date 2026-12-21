@@ -17,18 +17,15 @@ const ToastContext = createContext(null);
 const TOAST_TYPES = {
   success: {
     icon: 'checkmark-circle',
-    accent: Brand.primary,
-    background: Brand.surface,
+    accent: '#15803D',
+    background: '#F0FDF4',
+    border: '#BBF7D0',
   },
   error: {
     icon: 'alert-circle',
     accent: Brand.danger,
-    background: Brand.surface,
-  },
-  info: {
-    icon: 'information-circle',
-    accent: Brand.primaryDark,
-    background: Brand.surface,
+    background: '#FEF2F2',
+    border: '#FECACA',
   },
 };
 
@@ -72,13 +69,17 @@ function ToastViewport({ toast, visible, onHidden }) {
         accessibilityRole="alert"
         style={[
           styles.toast,
-          { backgroundColor: typeConfig.background, borderColor: Brand.borderSoft },
+          { backgroundColor: typeConfig.background, borderColor: typeConfig.border },
           animatedStyle,
         ]}>
         <View style={[styles.iconWrap, { backgroundColor: `${typeConfig.accent}1A` }]}>
           <Ionicons color={typeConfig.accent} name={typeConfig.icon} size={20} />
         </View>
-        <Text maxFontSizeMultiplier={1.5} numberOfLines={2} style={styles.message}>
+        <Text
+          maxFontSizeMultiplier={1.5}
+          numberOfLines={2}
+          style={[styles.message, { color: typeConfig.accent }]}
+        >
           {toast.message}
         </Text>
       </Animated.View>
@@ -127,7 +128,7 @@ export function ToastProvider({ children }) {
       const nextToast = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         message,
-        type: TOAST_TYPES[type] ? type : 'success',
+        type: type === 'error' ? 'error' : 'success',
         duration,
       };
 

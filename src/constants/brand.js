@@ -5,15 +5,15 @@
  * change lands everywhere at once. Keep hardcoded hex values out of screens.
  */
 export const Brand = {
-  /** Tomato coral accent for food actions and active states. */
-  primary: '#EF5A3C',
-  primaryDark: '#C83F28',
+  /** Burnt orange accent for food actions and active states. */
+  primary: '#AC420B',
+  primaryDark: '#803108',
 
   /** Clean white canvas with cool neutral supporting surfaces. */
   background: '#FFFFFF',
   surface: '#FFFFFF',
-  /** Soft coral tint used behind selected states and accent icons. */
-  peach: '#FFF0EC',
+  /** Soft burnt orange tint used behind selected states and accent icons. */
+  peach: '#F7ECE6',
 
   /** Neutral field background. */
   inputBackground: '#F9FAFB',

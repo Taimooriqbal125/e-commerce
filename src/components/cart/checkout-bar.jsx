@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Skeleton } from '@/components/ui/skeleton';
 import { Brand } from '@/constants/brand';
 import { AppFonts } from '@/constants/fonts';
 
@@ -11,6 +12,7 @@ export function CheckoutBar({
   label = 'Proceed to Checkout',
   disabled = false,
   loading = false,
+  totalLoading = false,
 }) {
   const insets = useSafeAreaInsets();
   const isDisabled = disabled || loading;
@@ -21,9 +23,13 @@ export function CheckoutBar({
         <Text maxFontSizeMultiplier={1.3} style={styles.totalLabel}>
           Total
         </Text>
-        <Text maxFontSizeMultiplier={1.3} style={styles.totalValue}>
-          {total}
-        </Text>
+        {totalLoading ? (
+          <Skeleton accessibilityLabel="Calculating total" style={styles.totalSkeleton} />
+        ) : (
+          <Text maxFontSizeMultiplier={1.3} style={styles.totalValue}>
+            {total}
+          </Text>
+        )}
       </View>
 
       <Pressable
@@ -78,6 +84,7 @@ const styles = StyleSheet.create({
     color: Brand.textSecondary,
     marginBottom: 2,
   },
+  totalSkeleton: { width: 80, height: 20, marginVertical: 2 },
   totalValue: {
     fontFamily: AppFonts.bold,
     fontSize: 18,

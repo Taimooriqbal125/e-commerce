@@ -113,6 +113,10 @@ export default function FoodScreen() {
   const selectedOptions = item?.addOnGroups.flatMap((group) =>
     group.options.filter((option) => selectedAddOnIds.includes(option.id))
   ) ?? [];
+  const extrasAmount = selectedOptions.reduce(
+    (total, option) => total + Number(option.extraPrice ?? 0),
+    0
+  );
   const itemAmount = item ? calculateConfiguredAmount(item.price, selectedOptions, quantity) : 0;
 
   const toggleAddOn = (option) => {
@@ -147,7 +151,7 @@ export default function FoodScreen() {
     if (result.status === 'configuration-conflict') {
       showToast({
         message: `You already have ${item.name} with different extras. Edit that cart item to change its selection.`,
-        type: 'info',
+        type: 'error',
       });
       return;
     }
@@ -311,6 +315,46 @@ export default function FoodScreen() {
                     ))}
                   </View>
                 ) : null}
+
+                <View accessibilityLabel="Price breakdown" style={styles.priceBreakdown}>
+                  <Text maxFontSizeMultiplier={1.3} style={styles.breakdownTitle}>
+                    Price details
+                  </Text>
+                  <View style={styles.breakdownRow}>
+                    <Text maxFontSizeMultiplier={1.3} style={styles.breakdownLabel}>
+                      Base price
+                    </Text>
+                    <Text maxFontSizeMultiplier={1.3} style={styles.breakdownValue}>
+                      {formatPrice(item.price)}
+                    </Text>
+                  </View>
+                  {item.addOnGroups.length > 0 ? (
+                    <View style={styles.breakdownRow}>
+                      <Text maxFontSizeMultiplier={1.3} style={styles.breakdownLabel}>
+                        Extras{quantity > 1 ? ` × ${quantity}` : ''}
+                      </Text>
+                      <Text maxFontSizeMultiplier={1.3} style={styles.breakdownValue}>
+                        {formatPrice(extrasAmount * quantity)}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.breakdownRow}>
+                    <Text maxFontSizeMultiplier={1.3} style={styles.breakdownLabel}>
+                      Quantity
+                    </Text>
+                    <Text maxFontSizeMultiplier={1.3} style={styles.breakdownValue}>
+                      {quantity}
+                    </Text>
+                  </View>
+                  <View style={styles.breakdownTotalRow}>
+                    <Text maxFontSizeMultiplier={1.3} style={styles.breakdownTotalLabel}>
+                      Item total
+                    </Text>
+                    <Text maxFontSizeMultiplier={1.3} style={styles.breakdownTotalValue}>
+                      {formatPrice(itemAmount)}
+                    </Text>
+                  </View>
+                </View>
               </View>
             </ScrollView>
 
@@ -466,6 +510,55 @@ const styles = StyleSheet.create({
     borderColor: Brand.border,
     borderRadius: 16,
     backgroundColor: Brand.surface,
+  },
+  priceBreakdown: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: Brand.borderSoft,
+    borderRadius: 12,
+    backgroundColor: Brand.surface,
+    gap: 8,
+  },
+  breakdownTitle: {
+    fontFamily: AppFonts.semibold,
+    fontSize: 14,
+    color: Brand.text,
+    marginBottom: 2,
+  },
+  breakdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  breakdownLabel: {
+    fontFamily: AppFonts.regular,
+    fontSize: 13,
+    color: Brand.textSecondary,
+  },
+  breakdownValue: {
+    fontFamily: AppFonts.medium,
+    fontSize: 13,
+    color: Brand.text,
+  },
+  breakdownTotalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: Brand.borderSoft,
+    paddingTop: 9,
+    marginTop: 2,
+  },
+  breakdownTotalLabel: {
+    fontFamily: AppFonts.semibold,
+    fontSize: 13,
+    color: Brand.text,
+  },
+  breakdownTotalValue: {
+    fontFamily: AppFonts.bold,
+    fontSize: 14,
+    color: Brand.primary,
   },
   group: {
     paddingTop: 12,

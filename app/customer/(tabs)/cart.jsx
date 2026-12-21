@@ -38,7 +38,7 @@ export default function CartScreen() {
   const cartDeals = useSelector(selectCartDeals);
   const cartCount = useSelector(selectCartCount);
   const cartIsEmpty = useSelector(selectCartIsEmpty);
-  const { isQuoteReady, isQuoteLoading, isQuoteFailed, quote, quoteError, retryQuote } =
+  const { isQuoteReady, isQuoteFailed, quote, quoteError, retryQuote } =
     useOrderQuote();
 
   const totals = useMemo(
@@ -154,7 +154,7 @@ export default function CartScreen() {
 
               <OrderSummary
                 deliveryCharge={totals?.deliveryCharge ?? null}
-                isLoading={isQuoteLoading}
+                isLoading={!isQuoteReady && !isQuoteFailed}
                 subtotal={totals?.subtotal ?? null}
                 total={totals?.total ?? null}
                 paymentMethod={totals?.paymentMethod ?? null}
@@ -171,6 +171,7 @@ export default function CartScreen() {
           disabled={!isQuoteReady}
           label="Proceed to Checkout"
           onPress={handleCheckout}
+          totalLoading={!isQuoteReady && !isQuoteFailed}
           total={isQuoteReady ? formatMoney(quote.total) : '—'}
         />
       ) : null}

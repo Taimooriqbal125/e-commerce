@@ -1,9 +1,37 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Skeleton } from '@/components/ui/skeleton';
 import { Brand } from '@/constants/brand';
 import { AppFonts } from '@/constants/fonts';
+
+function CartItemImage({ source }) {
+  const [status, setStatus] = useState('loading');
+
+  return (
+    <View style={styles.image}>
+      {status !== 'error' ? (
+        <Image
+          contentFit="cover"
+          onDisplay={() => setStatus('loaded')}
+          onError={() => setStatus('error')}
+          source={source}
+          style={StyleSheet.absoluteFill}
+          transition={150}
+        />
+      ) : (
+        <View accessible accessibilityLabel="Image unavailable" style={[StyleSheet.absoluteFill, styles.imagePlaceholder]}>
+          <Ionicons color={Brand.textMuted} name="image-outline" size={22} />
+        </View>
+      )}
+      {status === 'loading' ? (
+        <Skeleton accessibilityLabel="Loading item image" style={StyleSheet.absoluteFill} />
+      ) : null}
+    </View>
+  );
+}
 
 export function CartItemCard({
   imageSource,
@@ -19,7 +47,7 @@ export function CartItemCard({
   return (
     <View style={styles.container}>
       {imageSource ? (
-        <Image contentFit="cover" source={imageSource} style={styles.image} transition={150} />
+        <CartItemImage key={imageSource.uri} source={imageSource} />
       ) : (
         <View accessible accessibilityLabel="No image available" style={[styles.image, styles.imagePlaceholder]}>
           <Ionicons color={Brand.textMuted} name="image-outline" size={22} />
@@ -114,6 +142,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: Brand.borderSoft,
     marginRight: 14,
+    overflow: 'hidden',
   },
   imagePlaceholder: {
     alignItems: 'center',

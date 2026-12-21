@@ -36,7 +36,7 @@ function createRequestId() {
  * `useCatalog`: page 1 loads on focus when the list is missing or old, and
  * `loadMoreOrders` walks the remaining pages for infinite scroll.
  */
-export function useOrders() {
+export function useOrders({ autoRefresh = true } = {}) {
   const dispatch = useDispatch();
   const { showToast } = useToast();
   const lastAttemptRef = useRef(0);
@@ -91,6 +91,7 @@ export function useOrders() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!autoRefresh) return;
       if (isRefreshing || isInitialLoading || isLoadingMore) return;
 
       const now = Date.now();
@@ -99,7 +100,7 @@ export function useOrders() {
 
       lastAttemptRef.current = now;
       requestOrders({ silent: hasData });
-    }, [hasData, isInitialLoading, isLoadingMore, isRefreshing, lastUpdated, requestOrders])
+    }, [autoRefresh, hasData, isInitialLoading, isLoadingMore, isRefreshing, lastUpdated, requestOrders])
   );
 
   return {

@@ -89,7 +89,6 @@ export default function CheckoutScreen() {
 
   const {
     isQuoteReady,
-    isQuoteLoading,
     isQuoteFailed,
     quote: liveQuote,
     quoteError,
@@ -109,11 +108,14 @@ export default function CheckoutScreen() {
 
   const [errors, setErrors] = useState({});
   const [orderNotice, setOrderNotice] = useState(null);
+  const [stockWarnings, setStockWarnings] = useState([]);
   const [showSuccess, setShowSuccess] = useState(false);
   const [isRefreshingQuoteBeforeSubmit, setIsRefreshingQuoteBeforeSubmit] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
 
   const addressRef = useRef(null);
+  const [stockWarningCart, setStockWarningCart] = useState(null);
+  const cartSignature = JSON.stringify({ items: cartItems, deals: cartDeals });
   // One key per payload: reused while retrying the same order, regenerated
   // whenever the payload actually changes (or after a successful order).
   const idempotencyRef = useRef({ key: null, fingerprint: null });
@@ -121,6 +123,10 @@ export default function CheckoutScreen() {
   useEffect(() => {
     if (!profileHasData) dispatch(loadProfile());
   }, [dispatch, profileHasData]);
+
+  useEffect(() => {
+    dispatch(clearOrderError());
+  }, [cartItems, cartDeals, dispatch]);
 
   const clearFieldErrors = useCallback(() => {
     setErrors((previous) => (hasErrors(previous) ? {} : previous));
@@ -156,6 +162,8 @@ export default function CheckoutScreen() {
     }
 
     setOrderNotice(null);
+    setStockWarnings([]);
+    setStockWarningCart(null);
     dispatch(clearOrderError());
 
     const trimmedAddress = address.trim();
@@ -201,8 +209,14 @@ export default function CheckoutScreen() {
       idempotencyRef.current = { key: null, fingerprint: null };
       setPlacedOrder(result);
       setShowSuccess(true);
+      dispatch(clearCart());
+      dispatch(clearOrderQuote());
     } catch (error) {
       setIsRefreshingQuoteBeforeSubmit(false);
+      if (error?.code === 'LOW_STOCK_CONFIRMATION_REQUIRED') {
+        setStockWarningCart(cartSignature);
+        setStockWarnings(error.stockWarnings ?? []);
+      }
       const fieldErrors = error?.fieldErrors ?? {};
       const pickedFields = pickServerFieldErrors(fieldErrors);
 
@@ -216,7 +230,7 @@ export default function CheckoutScreen() {
         setOrderNotice(error?.message ?? 'Could not place your order. Please try again.');
       }
     }
-  }, [address, cartCount, cartDeals, cartItems, dispatch, isQuoteReady, isRefreshingQuoteBeforeSubmit, isSubmitting, notes, refreshQuote]);
+  }, [address, cartCount, cartDeals, cartItems, cartSignature, dispatch, isQuoteReady, isRefreshingQuoteBeforeSubmit, isSubmitting, notes, refreshQuote]);
 
   const handleSuccessClose = useCallback(() => {
     setShowSuccess(false);
@@ -241,7 +255,10 @@ export default function CheckoutScreen() {
     delivery_notes: errors.delivery_notes ?? serverFieldErrors.delivery_notes,
   };
   const hasVisibleServerError = hasVisibleFieldError(serverFieldErrors);
-  const displayedOrderNotice = orderNotice ?? (hasVisibleServerError ? null : orderError);
+  const stockWarningIsCurrent = stockWarningCart === cartSignature;
+  const displayedOrderNotice = stockWarningCart && !stockWarningIsCurrent
+    ? null
+    : orderNotice ?? (hasVisibleServerError ? null : orderError);
   const showProfileNotice = !profileHasData && Boolean(profileError);
   const paymentFooter =
     quote && quote.paymentMethod === 'cod' ? 'Cash will be collected on delivery.' : null;
@@ -377,6 +394,33 @@ export default function CheckoutScreen() {
                 </View>
               ) : null}
 
+              {stockWarningIsCurrent && stockWarnings.length > 0 ? (
+                <View accessibilityLiveRegion="polite" style={styles.stockDetails}>
+                  {stockWarnings.map((warning, index) => (
+                    <View key={`${warning.stockItem}-${index}`} style={styles.stockWarning}>
+                      <Text maxFontSizeMultiplier={1.3} style={styles.stockTitle}>
+                        {warning.menuItems.join(', ') || warning.stockItem || 'Affected item'}
+                      </Text>
+                      {warning.stockItem && !warning.menuItems.includes(warning.stockItem) ? (
+                        <Text maxFontSizeMultiplier={1.5} style={styles.stockText}>
+                          Stock item: {warning.stockItem}
+                        </Text>
+                      ) : null}
+                      <Text maxFontSizeMultiplier={1.5} style={styles.stockText}>
+                        Available: {warning.available ?? 'Unknown'} {warning.unit}
+                        {'  '}|{'  '}Required: {warning.required ?? 'Unknown'} {warning.unit}
+                      </Text>
+                    </View>
+                  ))}
+                  <Text maxFontSizeMultiplier={1.5} style={styles.stockText}>
+                    Adjust or remove the affected items in your cart and try again.
+                  </Text>
+                  <TouchableOpacity accessibilityRole="button" onPress={() => router.back()}>
+                    <Text maxFontSizeMultiplier={1.3} style={styles.stockAction}>Edit cart</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+
               <Text maxFontSizeMultiplier={1.3} style={styles.sectionTitle}>
                 Your Items
               </Text>
@@ -445,7 +489,7 @@ export default function CheckoutScreen() {
               <OrderSummary
                 deliveryCharge={quote?.deliveryCharge ?? null}
                 footerText={paymentFooter}
-                isLoading={isQuoteLoading}
+                isLoading={!isQuoteReady && !isQuoteFailed}
                 paymentMethod={quote?.paymentMethod ?? null}
                 subtotal={quote?.subtotal ?? null}
                 total={quote?.total ?? null}
@@ -459,6 +503,7 @@ export default function CheckoutScreen() {
           label="Place Order"
           loading={isSubmitting || isRefreshingQuoteBeforeSubmit}
           onPress={handleSubmit}
+          totalLoading={!isQuoteReady && !isQuoteFailed}
           total={quote ? formatMoney(quote.total) : '—'}
         />
       </KeyboardAvoidingView>
@@ -469,6 +514,11 @@ export default function CheckoutScreen() {
 }
 
 const styles = StyleSheet.create({
+  stockDetails: { padding: 14, marginBottom: 14, borderWidth: 1, borderColor: Brand.danger, borderRadius: 10, gap: 10 },
+  stockWarning: { gap: 3 },
+  stockTitle: { fontFamily: AppFonts.semibold, fontSize: 14, color: Brand.text },
+  stockText: { fontFamily: AppFonts.regular, fontSize: 13, lineHeight: 19, color: Brand.textSecondary },
+  stockAction: { fontFamily: AppFonts.semibold, fontSize: 14, color: Brand.primary, paddingVertical: 8 },
   safeArea: {
     flex: 1,
     backgroundColor: Brand.background,

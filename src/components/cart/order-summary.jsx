@@ -1,18 +1,23 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { Skeleton } from '@/components/ui/skeleton';
 import { Brand } from '@/constants/brand';
 import { AppFonts } from '@/constants/fonts';
 import { formatMoney, formatPaymentMethod } from '@/features/orders/order-format';
 
-function SummaryRow({ label, value, valueStyle, labelStyle }) {
+function SummaryRow({ label, value, valueStyle, labelStyle, isLoading }) {
   return (
     <View style={styles.row}>
       <Text maxFontSizeMultiplier={1.3} style={[styles.label, labelStyle]}>
         {label}
       </Text>
-      <Text maxFontSizeMultiplier={1.3} style={[styles.value, valueStyle]}>
-        {value}
-      </Text>
+      {isLoading ? (
+        <Skeleton accessibilityLabel={`Loading ${label}`} style={styles.valueSkeleton} />
+      ) : (
+        <Text maxFontSizeMultiplier={1.3} style={[styles.value, valueStyle]}>
+          {value}
+        </Text>
+      )}
     </View>
   );
 }
@@ -40,18 +45,20 @@ export function OrderSummary({
         <Text maxFontSizeMultiplier={1.3} style={styles.title}>
           Order Summary
         </Text>
-        {isLoading ? <ActivityIndicator color={Brand.primary} size="small" /> : null}
       </View>
 
       <SummaryRow
+        isLoading={isLoading}
         label="Subtotal"
         value={subtotal == null ? placeholder : formatMoney(subtotal)}
       />
       <SummaryRow
+        isLoading={isLoading}
         label="Delivery Fee"
         value={deliveryCharge == null ? placeholder : formatMoney(deliveryCharge)}
       />
       <SummaryRow
+        isLoading={isLoading}
         label="Payment Method"
         value={formatPaymentMethod(paymentMethod)}
         valueStyle={styles.paymentValue}
@@ -67,6 +74,7 @@ export function OrderSummary({
       <View style={styles.divider} />
 
       <SummaryRow
+        isLoading={isLoading}
         label="Total"
         labelStyle={styles.totalLabel}
         value={total == null ? placeholder : formatMoney(total)}
@@ -117,6 +125,7 @@ const styles = StyleSheet.create({
     color: Brand.textSecondary,
     flex: 1,
   },
+  valueSkeleton: { width: 72, height: 16 },
   value: {
     fontFamily: AppFonts.medium,
     fontSize: 13,

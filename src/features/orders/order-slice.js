@@ -21,6 +21,8 @@ function toFailure(error, fallbackMessage) {
   return {
     message: error?.message ?? fallbackMessage,
     fieldErrors: error?.fieldErrors ?? {},
+    code: error?.code ?? null,
+    stockWarnings: error?.stockWarnings ?? [],
   };
 }
 

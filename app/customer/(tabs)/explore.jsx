@@ -106,7 +106,7 @@ export default function CustomerExploreScreen() {
           result.status === 'configuration-conflict'
             ? `Edit ${item.name}'s extras in your cart before adding a different version.`
             : `${item.name} added to cart`,
-        type: result.status === 'configuration-conflict' ? 'info' : 'success',
+        type: result.status === 'configuration-conflict' ? 'error' : 'success',
       });
     },
     [dispatch, showToast]
@@ -121,7 +121,7 @@ export default function CustomerExploreScreen() {
   );
 
   const handleFilterPress = useCallback(() => {
-    showToast({ message: 'Filters coming soon', type: 'info' });
+    showToast({ message: 'Filters are not available yet', type: 'error' });
   }, [showToast]);
 
   const handleRefresh = useCallback(() => requestCatalog(), [requestCatalog]);

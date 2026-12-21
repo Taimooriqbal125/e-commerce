@@ -76,3 +76,25 @@ test('deal-only quote sends only the deals collection', async () => {
   await fetchOrderQuote('mock-customer-token', { items: [], deals: [{ id: 501, quantity: 2 }] });
   assert.deepEqual(requests[0].body, { deals: [{ deal_id: 501, quantity: 2 }] });
 });
+
+test('order preserves low stock details for checkout', async () => {
+  const originalPost = axios.post;
+  axios.post = async () => {
+    throw { response: { data: { error: {
+      code: 'LOW_STOCK_CONFIRMATION_REQUIRED',
+      message: 'Some items have insufficient tracked stock.',
+      details: { warnings: [{ menu_items: ['Cold Drinks'], stock_item: 'Cold Drinks', required: '4', available: '0', unit: 'Piece' }] },
+    } } } };
+  };
+  try {
+    await assert.rejects(submitOrder('token', {
+      items: [{ id: 87, quantity: 4 }], idempotencyKey: 'key', deliveryAddress: 'Address',
+    }), (error) => {
+      assert.equal(error.code, 'LOW_STOCK_CONFIRMATION_REQUIRED');
+      assert.deepEqual(error.stockWarnings, [{ menuItems: ['Cold Drinks'], stockItem: 'Cold Drinks', required: '4', available: '0', unit: 'Piece' }]);
+      return true;
+    });
+  } finally {
+    axios.post = originalPost;
+  }
+});

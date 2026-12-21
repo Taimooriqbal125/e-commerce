@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "e-commerce",
+    "name": "Jazzy Bites",
     "slug": "e-commerce",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,14 +9,13 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.techfridge.ecommerce",
-      "icon": "./src/assets/expo.icon"
+      "icon": "./src/assets/images/icon.png"
     },
     "android": {
       "package": "com.techfridge.ecommerce",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#000000",
         "foregroundImage": "./src/assets/images/android-icon-foreground.png",
-        "backgroundImage": "./src/assets/images/android-icon-background.png",
         "monochromeImage": "./src/assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
@@ -30,14 +29,16 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#000000",
           "image": "./src/assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 260,
+          "resizeMode": "contain"
         }
       ],
       "expo-secure-store",
       "expo-font",
-      "expo-image"
+      "expo-image",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": false,

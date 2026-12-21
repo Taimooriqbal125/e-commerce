@@ -36,18 +36,9 @@ import { useCatalog } from '@/hooks/use-catalog';
 import { useResponsiveMetrics } from '@/hooks/use-responsive-metrics';
 
 const EMPTY_ITEMS = [];
-const ADDRESS_MAX_LENGTH = 28;
 // The two-column row has -8 margins on both sides; include that compensation
 // so a fixed cell keeps the same width as a normal flex-grown card.
 const CARD_ROW_GUTTER_COMPENSATION = 16;
-
-function truncateAddress(address) {
-  const value = (address ?? '').trim();
-  if (!value) return null;
-  if (value.length <= ADDRESS_MAX_LENGTH) return value;
-
-  return `${value.slice(0, ADDRESS_MAX_LENGTH).trimEnd()}…`;
-}
 
 function NoticeRow({ message, onPress, disabled }) {
   return (
@@ -164,7 +155,7 @@ export default function CustomerHomeScreen() {
           result.status === 'configuration-conflict'
             ? `Edit ${item.name}'s extras in your cart before adding a different version.`
             : `${item.name} added to cart`,
-        type: result.status === 'configuration-conflict' ? 'info' : 'success',
+        type: result.status === 'configuration-conflict' ? 'error' : 'success',
       });
     },
     [dispatch, showToast]
@@ -196,7 +187,8 @@ export default function CustomerHomeScreen() {
     });
   }, [featuredItems, items, searchText, selectedCategory]);
 
-  const deliveryLabel = truncateAddress(profile?.delivery_address) ?? 'Guest';
+  const deliveryLabel = profile?.delivery_address?.trim() || 'Guest';
+  const showInitialSkeleton = isInitialLoading || (!hasCatalogData && !catalogError);
 
   const listHeader = useMemo(
     () => (
@@ -227,11 +219,6 @@ export default function CustomerHomeScreen() {
         />
         <DealsSection deals={deals} onAdd={handleAddDeal} />
 
-        {isRefreshing && hasCatalogData ? (
-          <Text maxFontSizeMultiplier={1.5} style={styles.refreshText}>
-            Updating menu...
-          </Text>
-        ) : null}
         {catalogError && hasCatalogData ? (
           <NoticeRow
             disabled={isRefreshing}
@@ -312,10 +299,10 @@ export default function CustomerHomeScreen() {
             paddingTop: Platform.OS === 'web' ? 88 : 8,
           },
         ]}
-        data={isInitialLoading ? EMPTY_ITEMS : visibleItems}
+        data={showInitialSkeleton ? EMPTY_ITEMS : visibleItems}
         keyExtractor={(item) => item.id}
         ListEmptyComponent={
-          isInitialLoading ? null : (
+          showInitialSkeleton ? null : (
             <View style={styles.emptyState}>
               <Text maxFontSizeMultiplier={1.3} style={styles.emptyTitle}>
                 No items found
@@ -326,7 +313,7 @@ export default function CustomerHomeScreen() {
             </View>
           )
         }
-        ListHeaderComponent={isInitialLoading ? <HomeSkeleton /> : listHeader}
+        ListHeaderComponent={showInitialSkeleton ? <HomeSkeleton /> : listHeader}
         numColumns={2}
         refreshControl={
           <RefreshControl
@@ -355,12 +342,6 @@ const styles = StyleSheet.create({
   columnWrapper: {
     justifyContent: 'space-between',
     marginHorizontal: -8,
-  },
-  refreshText: {
-    fontFamily: AppFonts.regular,
-    fontSize: 12,
-    color: Brand.textMuted,
-    marginBottom: 8,
   },
   noticeRow: {
     flexDirection: 'row',

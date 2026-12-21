@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
@@ -42,10 +43,15 @@ const ONBOARDING_DATA = [
 function BrandMark() {
   return (
     <View style={styles.brandMark}>
-      <View style={styles.brandIcon}>
-        <Ionicons color={Brand.surface} name="restaurant" size={18} />
+      <View style={styles.brandLogoWrap}>
+        <Image
+          accessibilityLabel="Jazzy Bites logo"
+          contentFit="contain"
+          source={require('@/assets/images/jazzybites.png')}
+          style={styles.brandLogo}
+        />
       </View>
-      <View>
+      <View style={styles.brandCopy}>
         <Text maxFontSizeMultiplier={1.2} style={styles.brandName}>Discover Dining</Text>
         <Text maxFontSizeMultiplier={1.2} style={styles.brandTagline}>GOOD FOOD, GOOD MOOD</Text>
       </View>
@@ -188,9 +194,6 @@ export default function WelcomeScreen() {
                     </Text>
                   </View>
                   <OnboardingIllustration variant={index} />
-                  <View style={styles.floatingSparkle}>
-                    <Ionicons color={Brand.primary} name="sparkles" size={16} />
-                  </View>
                 </View>
 
                 <View style={[styles.copyBlock, { width: contentWidth }]}>
@@ -239,18 +242,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingTop: 4,
   },
   brandMark: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
-  brandIcon: {
-    width: 38,
-    height: 38,
+  brandCopy: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  brandLogo: {
+    width: 36,
+    height: 36,
+  },
+  brandLogoWrap: {
+    width: 42,
+    height: 42,
     borderRadius: 13,
-    backgroundColor: Brand.primary,
+    backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -268,16 +282,20 @@ const styles = StyleSheet.create({
     color: Brand.textMuted,
   },
   skipButton: {
-    minHeight: 36,
+    minHeight: 44,
+    minWidth: 68,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 2,
-    paddingLeft: 12,
+    paddingHorizontal: 8,
+    flexShrink: 0,
   },
   skipText: {
     fontFamily: AppFonts.medium,
     fontSize: 13,
     color: Brand.textSecondary,
+    flexShrink: 0,
   },
   mainContainer: {
     flex: 1,
@@ -329,19 +347,6 @@ const styles = StyleSheet.create({
     fontSize: 8,
     letterSpacing: 0.65,
     color: Brand.textSecondary,
-  },
-  floatingSparkle: {
-    position: 'absolute',
-    right: 16,
-    bottom: 16,
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#F3E7E3',
   },
   copyBlock: {
     marginTop: 22,

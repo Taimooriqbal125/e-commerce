@@ -199,6 +199,23 @@ export async function submitOrder(token, payload) {
       bearerConfig(token)
     );
   } catch (error) {
+    const apiError = error?.response?.data?.error;
+    if (apiError?.code === 'LOW_STOCK_CONFIRMATION_REQUIRED') {
+      const stockError = new AuthError(apiError.message || 'Some items have insufficient stock.');
+      stockError.code = apiError.code;
+      stockError.stockWarnings = (Array.isArray(apiError.details?.warnings) ? apiError.details.warnings : [])
+        .filter((warning) => warning && typeof warning === 'object')
+        .map((warning) => ({
+          menuItems: Array.isArray(warning.menu_items)
+            ? warning.menu_items.filter((name) => typeof name === 'string' && name.trim())
+            : [],
+          stockItem: typeof warning.stock_item === 'string' ? warning.stock_item : '',
+          required: warning.required == null ? null : String(warning.required),
+          available: warning.available == null ? null : String(warning.available),
+          unit: typeof warning.unit === 'string' ? warning.unit : '',
+        }));
+      throw stockError;
+    }
     throw normalizeHttpError(error, {
       unauthorizedMessage: 'Please sign in again to place your order.',
       fallbackMessage: ORDER_FALLBACK,

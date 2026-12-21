@@ -9,7 +9,7 @@ export function formatMoney(value) {
   const amount = Number(value);
   if (!Number.isFinite(amount)) return '—';
 
-  return `Rs. ${Math.round(amount).toLocaleString('en-US')}`;
+  return `Rs. ${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 }
 
 export function formatPaymentMethod(method) {
