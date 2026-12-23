@@ -27,6 +27,7 @@ import {
   selectCartItems,
 } from '@/features/cart/cart-slice';
 import { formatMoney } from '@/features/orders/order-format';
+import { getCartAddOns } from '@/features/cart/cart-add-ons';
 import { useOrderQuote } from '@/hooks/use-order-quote';
 import { useResponsiveMetrics } from '@/hooks/use-responsive-metrics';
 
@@ -100,7 +101,7 @@ export default function CartScreen() {
                   onIncrease={() => handleIncrease(item.id)}
                   price={item.priceLabel}
                   quantity={item.quantity}
-                  subtitle={item.addOns?.map((option) => option.name).join(' · ')}
+                  subtitle={getCartAddOns(item).map((option) => `${option.name || `Add-on ${option.id}`} ×${option.quantity} each`).join(' · ')}
                   title={item.name}
                 />
               ))}

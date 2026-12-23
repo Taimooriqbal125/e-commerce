@@ -1,3 +1,5 @@
+import { getCartAddOns } from '../cart/cart-add-ons.js';
+
 function normalizeOrderItems(items) {
   if (!Array.isArray(items)) return [];
 
@@ -7,10 +9,11 @@ function normalizeOrderItems(items) {
         menu_item_id: Number(item?.id),
         quantity: Number(item?.quantity),
       };
-      const addOnIds = [...new Set((Array.isArray(item?.addOnIds) ? item.addOnIds : []).map(Number))]
-        .filter((id) => Number.isInteger(id) && id > 0)
-        .sort((left, right) => left - right);
-      if (addOnIds.length > 0) normalized.add_on_ids = addOnIds;
+      const addOns = getCartAddOns(item)
+        .map(({ id, quantity }) => ({ id: Number(id), quantity }))
+        .filter(({ id }) => Number.isInteger(id) && id > 0)
+        .sort((left, right) => left.id - right.id);
+      if (addOns.length > 0) normalized.add_ons = addOns;
       return normalized;
     })
     .filter(
@@ -31,7 +34,7 @@ function normalizeOrderItems(items) {
       return;
     }
 
-    if (JSON.stringify(existing.add_on_ids ?? []) !== JSON.stringify(row.add_on_ids ?? [])) {
+    if (JSON.stringify(existing.add_ons ?? []) !== JSON.stringify(row.add_ons ?? [])) {
       throw new Error(
         'Edit the existing product in your cart to change its extras before continuing.'
       );
@@ -68,11 +71,20 @@ export function buildCartRequestPayload({ items = [], deals = [] } = {}) {
 
 /** Adds order metadata while reusing the exact cart lines sent to quote. */
 export function buildOrderRequestPayload(payload = {}) {
-  return {
+  const order = {
     idempotency_key: payload.idempotencyKey,
     delivery_address: payload.deliveryAddress,
     delivery_notes: payload.deliveryNotes ?? '',
     ...buildCartRequestPayload(payload),
     confirm_low_stock: Boolean(payload.confirmLowStock),
   };
+  if (payload.deliveryPin != null) {
+    const { latitude, longitude } = payload.deliveryPin;
+    if (typeof latitude !== 'number' || !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+        typeof longitude !== 'number' || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      throw new Error('Select a valid delivery pin.');
+    }
+    order.coordinates = { lat: latitude, long: longitude };
+  }
+  return order;
 }

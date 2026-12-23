@@ -83,6 +83,7 @@ export function useCatalog() {
     featuredItems,
     items,
     deals,
+    catalogUpdatedAt: lastUpdated,
     restaurant,
     error,
     hasData,

@@ -24,6 +24,7 @@ import { useToast } from '@/components/ui/toast';
 import { Brand } from '@/constants/brand';
 import { AppFonts } from '@/constants/fonts';
 import { addCartItem, addDeal, selectCartCount } from '@/features/cart/cart-slice';
+import { filterMenuItems, getDealFilter } from '@/features/catalog/deals-request';
 import {
   loadProfile,
   PROFILE_STALE_MS,
@@ -72,8 +73,8 @@ export default function CustomerHomeScreen() {
   const {
     categories,
     error: catalogError,
+    catalogUpdatedAt,
     deals,
-    featuredItems,
     hasData: hasCatalogData,
     isInitialLoading,
     isRefreshing,
@@ -171,21 +172,10 @@ export default function CustomerHomeScreen() {
 
   const handleRefresh = useCallback(() => requestCatalog(), [requestCatalog]);
 
-  const visibleItems = useMemo(() => {
-    const query = searchText.trim().toLowerCase();
-    // Full products only by default; add-ons remain reachable via their chip.
-    const sourceItems = selectedCategory === 'all' ? featuredItems : items;
-
-    return sourceItems.filter((item) => {
-      const matchesCategory = selectedCategory === 'all' || item.categoryId === selectedCategory;
-      const matchesSearch =
-        !query ||
-        item.name.toLowerCase().includes(query) ||
-        item.categoryName.toLowerCase().includes(query);
-
-      return matchesCategory && matchesSearch;
-    });
-  }, [featuredItems, items, searchText, selectedCategory]);
+  const visibleItems = useMemo(
+    () => filterMenuItems(items, selectedCategory, searchText),
+    [items, searchText, selectedCategory]
+  );
 
   const deliveryLabel = profile?.delivery_address?.trim() || 'Guest';
   const showInitialSkeleton = isInitialLoading || (!hasCatalogData && !catalogError);
@@ -217,7 +207,13 @@ export default function CustomerHomeScreen() {
           onViewAllPress={handleViewAllPress}
           selectedId={selectedCategory}
         />
-        <DealsSection deals={deals} onAdd={handleAddDeal} />
+        <DealsSection
+          key={selectedCategory}
+          allDeals={deals}
+          filter={getDealFilter(selectedCategory, categories)}
+          onAdd={handleAddDeal}
+          refreshKey={catalogUpdatedAt}
+        />
 
         {catalogError && hasCatalogData ? (
           <NoticeRow
@@ -254,6 +250,7 @@ export default function CustomerHomeScreen() {
       cartCount,
       catalogError,
       categories,
+      catalogUpdatedAt,
       deals,
       deliveryLabel,
       handleCartPress,

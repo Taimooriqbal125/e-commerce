@@ -19,6 +19,7 @@ import { CustomInput } from '@/components/auth/custom-input';
 import { CheckoutBar } from '@/components/cart/checkout-bar';
 import { OrderSummary } from '@/components/cart/order-summary';
 import { OrderSuccessModal } from '@/components/checkout/order-success-modal';
+import { DeliveryPin } from '@/components/checkout/delivery-pin';
 import { Brand } from '@/constants/brand';
 import { AppFonts } from '@/constants/fonts';
 import { hasErrors } from '@/features/auth/auth-service';
@@ -29,6 +30,8 @@ import {
   selectCartItems,
 } from '@/features/cart/cart-slice';
 import { formatMoney } from '@/features/orders/order-format';
+import { createCheckoutSubmission } from '@/features/orders/checkout-submission';
+import { notifyOrderPlaced } from '@/features/notifications/order-confirmation-service';
 import {
   clearOrderError,
   clearOrderQuote,
@@ -98,6 +101,13 @@ export default function CheckoutScreen() {
   const quote = isQuoteReady ? liveQuote : null;
 
   const [notes, setNotes] = useState('');
+  const [deliveryPin, setDeliveryPin] = useState(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const locatingRef = useRef(false);
+  const handleLocationBusyChange = useCallback((busy) => {
+    locatingRef.current = busy;
+    setIsLocating(busy);
+  }, []);
   // `null` means "not edited yet" — the address then always tracks the profile,
   // so a late profile load prefills the field without an effect. Once the user
   // types, `editedAddress` wins; the edit applies to this order only (never to
@@ -112,13 +122,13 @@ export default function CheckoutScreen() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [isRefreshingQuoteBeforeSubmit, setIsRefreshingQuoteBeforeSubmit] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
+  const [hasPendingRetry, setHasPendingRetry] = useState(false);
 
   const addressRef = useRef(null);
   const [stockWarningCart, setStockWarningCart] = useState(null);
   const cartSignature = JSON.stringify({ items: cartItems, deals: cartDeals });
-  // One key per payload: reused while retrying the same order, regenerated
-  // whenever the payload actually changes (or after a successful order).
-  const idempotencyRef = useRef({ key: null, fingerprint: null });
+  const submitGuardRef = useRef(false);
+  const submissionRef = useRef(null);
 
   useEffect(() => {
     if (!profileHasData) dispatch(loadProfile());
@@ -151,7 +161,7 @@ export default function CheckoutScreen() {
   );
 
   const handleSubmit = useCallback(async () => {
-    if (isSubmitting || isRefreshingQuoteBeforeSubmit || !isQuoteReady || cartCount === 0) return;
+    if (submitGuardRef.current || locatingRef.current || isSubmitting || isRefreshingQuoteBeforeSubmit || (!isQuoteReady && !hasPendingRetry) || cartCount === 0) return;
 
     const nextErrors = validateCheckout({ address });
     setErrors(nextErrors);
@@ -161,6 +171,7 @@ export default function CheckoutScreen() {
       return;
     }
 
+    submitGuardRef.current = true;
     setOrderNotice(null);
     setStockWarnings([]);
     setStockWarningCart(null);
@@ -168,51 +179,39 @@ export default function CheckoutScreen() {
 
     const trimmedAddress = address.trim();
     const trimmedNotes = notes.trim();
-    const fingerprint = JSON.stringify({
-      items: cartItems.map((item) => ({
-        id: item.id,
-        quantity: item.quantity,
-        addOnIds: [...(item.addOnIds ?? [])].map(String).sort(),
-      })),
-      deals: cartDeals.map((deal) => `${deal.id}:${deal.quantity}`),
-      deliveryAddress: trimmedAddress,
-      deliveryNotes: trimmedNotes,
-    });
-
-    let idempotencyKey = idempotencyRef.current.key;
-    if (idempotencyRef.current.fingerprint !== fingerprint) {
-      idempotencyKey = Crypto.randomUUID();
-      idempotencyRef.current = { key: idempotencyKey, fingerprint };
-    }
-
     try {
-      setIsRefreshingQuoteBeforeSubmit(true);
-      const quoteRefreshed = await refreshQuote();
-      setIsRefreshingQuoteBeforeSubmit(false);
-      if (!quoteRefreshed) {
-        setOrderNotice('Could not refresh your order total. Please retry before placing your order.');
-        return;
+      if (!hasPendingRetry) {
+        setIsRefreshingQuoteBeforeSubmit(true);
+        const quoteRefreshed = await refreshQuote();
+        setIsRefreshingQuoteBeforeSubmit(false);
+        if (!quoteRefreshed) {
+          setOrderNotice('Could not refresh your order total. Please retry before placing your order.');
+          return;
+        }
       }
 
-      const result = await dispatch(
-        placeOrder({
-          idempotencyKey,
-          deliveryAddress: trimmedAddress,
-          deliveryNotes: trimmedNotes,
-          items: cartItems,
-          deals: cartDeals,
-          confirmLowStock: false,
-        })
-      ).unwrap();
-
-      // The order is committed — the next order needs a fresh key.
-      idempotencyRef.current = { key: null, fingerprint: null };
+      submissionRef.current ??= createCheckoutSubmission({
+        createKey: () => Crypto.randomUUID(),
+        submit: (payload) => dispatch(placeOrder(payload)).unwrap(),
+      });
+      const result = await submissionRef.current.submit({
+        deliveryAddress: trimmedAddress,
+        deliveryNotes: trimmedNotes,
+        deliveryPin,
+        items: cartItems,
+        deals: cartDeals,
+        confirmLowStock: false,
+      });
+      if (!result) return;
+      setHasPendingRetry(false);
       setPlacedOrder(result);
       setShowSuccess(true);
       dispatch(clearCart());
       dispatch(clearOrderQuote());
+      void notifyOrderPlaced(result);
     } catch (error) {
       setIsRefreshingQuoteBeforeSubmit(false);
+      setHasPendingRetry(submissionRef.current?.hasPendingRetry() ?? false);
       if (error?.code === 'LOW_STOCK_CONFIRMATION_REQUIRED') {
         setStockWarningCart(cartSignature);
         setStockWarnings(error.stockWarnings ?? []);
@@ -229,8 +228,10 @@ export default function CheckoutScreen() {
       if (!hasVisibleFieldError(fieldErrors)) {
         setOrderNotice(error?.message ?? 'Could not place your order. Please try again.');
       }
+    } finally {
+      submitGuardRef.current = false;
     }
-  }, [address, cartCount, cartDeals, cartItems, cartSignature, dispatch, isQuoteReady, isRefreshingQuoteBeforeSubmit, isSubmitting, notes, refreshQuote]);
+  }, [address, cartCount, cartDeals, cartItems, cartSignature, deliveryPin, dispatch, hasPendingRetry, isQuoteReady, isRefreshingQuoteBeforeSubmit, isSubmitting, notes, refreshQuote]);
 
   const handleSuccessClose = useCallback(() => {
     setShowSuccess(false);
@@ -238,6 +239,7 @@ export default function CheckoutScreen() {
     setOrderNotice(null);
     setErrors({});
     setEditedAddress(null);
+    setDeliveryPin(null);
 
     dispatch(clearCart());
     dispatch(clearOrderQuote());
@@ -351,7 +353,7 @@ export default function CheckoutScreen() {
               <CustomInput
                 autoCapitalize="sentences"
                 autoComplete="street-address"
-                editable={!isSubmitting}
+                editable={!isSubmitting && !isRefreshingQuoteBeforeSubmit && !hasPendingRetry}
                 error={displayedErrors.delivery_address}
                 icon="location-outline"
                 label="Delivery Address"
@@ -371,9 +373,16 @@ export default function CheckoutScreen() {
                 </Text>
               ) : null}
 
+              <DeliveryPin
+                disabled={isSubmitting || isRefreshingQuoteBeforeSubmit || hasPendingRetry}
+                onBusyChange={handleLocationBusyChange}
+                onChange={setDeliveryPin}
+                pin={deliveryPin}
+              />
+
               <CustomInput
                 autoCapitalize="sentences"
-                editable={!isSubmitting}
+                editable={!isSubmitting && !isRefreshingQuoteBeforeSubmit && !hasPendingRetry}
                 error={displayedErrors.delivery_notes}
                 icon="chatbox-ellipses-outline"
                 label="Delivery Notes (optional)"
@@ -433,7 +442,7 @@ export default function CheckoutScreen() {
                       </Text>
                       {item.addOns?.length ? (
                         <Text maxFontSizeMultiplier={1.4} numberOfLines={2} style={styles.itemExtras}>
-                          {item.addOns.map((option) => option.name).join(' · ')}
+                          {item.addOns.map((option) => `${option.name || 'Add-on'} ×${option.quantity ?? 1} each`).join(' · ')}
                         </Text>
                       ) : null}
                     </View>
@@ -499,8 +508,8 @@ export default function CheckoutScreen() {
         </ScrollView>
 
         <CheckoutBar
-          disabled={!isQuoteReady}
-          label="Place Order"
+          disabled={isLocating || (!isQuoteReady && !hasPendingRetry)}
+          label={hasPendingRetry ? 'Retry Order' : 'Place Order'}
           loading={isSubmitting || isRefreshingQuoteBeforeSubmit}
           onPress={handleSubmit}
           totalLoading={!isQuoteReady && !isQuoteFailed}

@@ -14,6 +14,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { ToastProvider } from '@/components/ui/toast';
 import { AppBootstrapProvider, useAppBootstrap } from '@/features/app/app-bootstrap';
 import { restoreAuthSession, selectIsRestored } from '@/features/auth/auth-slice';
+import { PushRegistrationGate } from '@/features/notifications/push-registration-gate';
 import { store } from '@/store';
 
 SplashScreen.preventAutoHideAsync();
@@ -40,6 +41,7 @@ function RootLayoutContent() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <ToastProvider>
+        <PushRegistrationGate ready={isReady} />
         <AnimatedSplashOverlay ready={isReady} />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" />

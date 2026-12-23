@@ -17,6 +17,9 @@ export const StorageKeys = {
    * AsyncStorage. Never store the password alongside it.
    */
   rememberedEmail: `${APP_PREFIX}.auth.rememberedEmail`,
+  deviceId: `${APP_PREFIX}.device.id`,
+  notificationReminder: `${APP_PREFIX}.notifications.remindAfter`,
+  orderNotification: (orderId) => `${APP_PREFIX}.notifications.order.${orderId}`,
 
   /**
    * Sensitive values only — never read these through `preferences`.

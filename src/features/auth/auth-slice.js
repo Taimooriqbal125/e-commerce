@@ -52,6 +52,7 @@ const initialState = {
   token: null,
   tokenType: null,
   isRestored: false,
+  isSigningOut: false,
 };
 
 const authSlice = createSlice({
@@ -90,6 +91,8 @@ const authSlice = createSlice({
         state.error = null;
         state.fieldErrors = {};
       })
+      .addCase(signOutUser.pending, (state) => { state.isSigningOut = true; })
+      .addCase(signOutUser.rejected, (state) => { state.isSigningOut = false; })
       .addCase(signOutUser.fulfilled, () => ({ ...initialState, isRestored: true }))
       .addCase(signInUser.pending, (state) => {
         state.status = 'loading';
@@ -142,5 +145,6 @@ export const selectToken = (state) => state.auth.token;
 export const selectTokenType = (state) => state.auth.tokenType;
 export const selectIsRestored = (state) => state.auth.isRestored;
 export const selectIsAuthenticated = (state) => Boolean(state.auth.token);
+export const selectIsSigningOut = (state) => state.auth.isSigningOut;
 
 export default authSlice.reducer;

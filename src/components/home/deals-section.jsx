@@ -1,12 +1,32 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { AppFonts } from '@/constants/fonts';
+import { fetchCatalog } from '@/features/catalog/catalog-service';
+import { createDealsRequest, getVisibleDeals } from '@/features/catalog/deals-request';
 
-export function DealsSection({ deals = [], onAdd }) {
-  if (deals.length === 0) return null;
+export function DealsSection({ onAdd, refreshKey, filter, allDeals }) {
+  const [result, setResult] = useState(null);
+  const request = useMemo(() => createDealsRequest(fetchCatalog, setResult), []);
+
+  useEffect(() => {
+    if (filter && filter !== 'all') request.load(filter);
+    return () => request.cancel();
+  }, [request, filter, refreshKey]);
+
+  if (!filter) return null;
+  if (filter !== 'all' && result?.filter === filter && result.status === 'failed') {
+    return (
+      <Pressable accessibilityRole="button" onPress={() => request.load(filter)}>
+        <Text accessibilityLiveRegion="polite" style={styles.notice}>Could not load deals. Tap to retry.</Text>
+      </Pressable>
+    );
+  }
+  const deals = getVisibleDeals(filter, allDeals, result);
+  if (!deals?.length) return null;
 
   return (
     <View style={styles.container}>
@@ -77,6 +97,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: Brand.text,
   },
+  notice: { fontFamily: AppFonts.regular, fontSize: 13, color: Brand.textSecondary, paddingVertical: 8 },
   card: {
     width: 252,
     marginRight: 12,

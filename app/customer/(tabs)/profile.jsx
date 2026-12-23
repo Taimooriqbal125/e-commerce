@@ -1,9 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
+import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   ScrollView,
+  Linking,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -21,6 +24,7 @@ import { useToast } from '@/components/ui/toast';
 import { Brand } from '@/constants/brand';
 import { AppFonts } from '@/constants/fonts';
 import { signOutUser } from '@/features/auth/auth-slice';
+import { openNotificationSettings } from '@/features/notifications/notification-settings';
 import { resetOrderState } from '@/features/orders/order-slice';
 import {
   clearProfileError,
@@ -101,6 +105,13 @@ export default function CustomerProfileScreen() {
   const dispatch = useDispatch();
   const { showToast } = useToast();
   const lastAttemptRef = useRef(0);
+  const handleNotificationSettings = useCallback(async () => {
+    try {
+      await openNotificationSettings({ platform: Platform.OS, packageName: Constants.expoConfig?.android?.package, linking: Linking });
+    } catch {
+      showToast({ message: 'Could not open notification settings. Please open them from your device settings.', type: 'error' });
+    }
+  }, [showToast]);
 
   const remoteProfile = useSelector(selectProfile);
   const profileError = useSelector(selectProfileError);
@@ -451,6 +462,18 @@ export default function CustomerProfileScreen() {
             ) : null}
 
             <View style={styles.divider} />
+
+            {Platform.OS !== 'web' ? (
+              <>
+                <ProfileActionRow
+                  description="Manage order notifications in your device settings"
+                  icon="notifications-outline"
+                  label="Notifications"
+                  onPress={handleNotificationSettings}
+                />
+                <View style={styles.divider} />
+              </>
+            ) : null}
 
             <ProfileActionRow
               danger

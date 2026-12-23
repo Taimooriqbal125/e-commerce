@@ -137,12 +137,13 @@ function normalizeMenuItem(payload) {
   };
 }
 
-export async function fetchCatalog() {
+export async function fetchCatalog(dealCategory) {
   let response;
 
   try {
     response = await axios.get(`${API_BASE_URL}${CATALOG_ENDPOINTS.catalog}`, {
       headers: { Accept: 'application/json' },
+      params: dealCategory ? { deal_category: dealCategory } : undefined,
       timeout: REQUEST_TIMEOUT_MS,
     });
   } catch (error) {

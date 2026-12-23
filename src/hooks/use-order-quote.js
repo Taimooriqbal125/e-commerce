@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { selectCartDeals, selectCartItems } from '@/features/cart/cart-slice';
+import { getCartAddOns } from '@/features/cart/cart-add-ons';
 import {
   clearOrderQuote,
   loadOrderQuote,
@@ -11,6 +12,8 @@ import {
   selectOrderQuoteSignature,
   selectOrderQuoteStatus,
 } from '@/features/orders/order-slice';
+
+let nextQuoteRequestId = 0;
 
 /**
  * Stable fingerprint of the current cart payload.
@@ -24,7 +27,7 @@ function buildCartSignature(items, deals) {
       .map((item) => ({
         id: item.id,
         quantity: item.quantity,
-        addOnIds: [...(item.addOnIds ?? [])].map(String).sort(),
+        addOns: getCartAddOns(item).map(({ id, quantity }) => ({ id, quantity })),
       }))
       .sort((left, right) => String(left.id).localeCompare(String(right.id), undefined, { numeric: true })),
     deals: deals
@@ -53,15 +56,14 @@ export function useOrderQuote() {
   const pendingSignature = useSelector(selectOrderQuotePendingSignature);
 
   const signature = useMemo(() => buildCartSignature(items, deals), [deals, items]);
-  const requestIdRef = useRef(0);
   const lastRequestedRef = useRef(null);
 
   const requestQuote = useCallback(() => {
     if (items.length === 0 && deals.length === 0) return null;
 
-    requestIdRef.current += 1;
+    nextQuoteRequestId += 1;
     return dispatch(
-      loadOrderQuote({ items, deals, requestId: requestIdRef.current, signature })
+      loadOrderQuote({ items, deals, requestId: nextQuoteRequestId, signature })
     );
   }, [deals, dispatch, items, signature]);
 

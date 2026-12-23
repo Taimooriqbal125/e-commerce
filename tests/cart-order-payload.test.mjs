@@ -39,6 +39,13 @@ test('products without add-on groups remain plain and empty deal catalogs stay h
   assert.deepEqual(normalizeCatalogDeals([]), []);
 });
 
+test('zero stock does not remove an extra from product options', () => {
+  const groups = normalizeAddOnGroups({ add_on_groups: [{ name: 'Extras', options: [
+    { id: 1, name: 'Cheese', extra_price: 50, stock: 0, available: 0 },
+  ] }] }, '87');
+  assert.equal(groups[0].options[0].id, '1');
+});
+
 test('Patty Burger extras normalize to named options with their API prices', () => {
   assert.deepEqual(
     normalizeAddOnGroups(
@@ -101,21 +108,21 @@ test('quote/order payload builder omits empty extras and sorts selected IDs', ()
   });
   assert.deepEqual(
     buildCartRequestPayload({ items: [{ ...burger, addOnIds: ['1'] }] }),
-    { items: [{ menu_item_id: 87, quantity: 1, add_on_ids: [1] }] }
+    { items: [{ menu_item_id: 87, quantity: 1, add_ons: [{ id: 1, quantity: 1 }] }] }
   );
   assert.deepEqual(
     buildCartRequestPayload({ items: [{ ...burger, addOnIds: ['2'] }] }),
-    { items: [{ menu_item_id: 87, quantity: 1, add_on_ids: [2] }] }
+    { items: [{ menu_item_id: 87, quantity: 1, add_ons: [{ id: 2, quantity: 1 }] }] }
   );
   assert.deepEqual(
     buildCartRequestPayload({ items: [{ ...burger, quantity: 2, addOnIds: ['1'] }] }),
-    { items: [{ menu_item_id: 87, quantity: 2, add_on_ids: [1] }] }
+    { items: [{ menu_item_id: 87, quantity: 2, add_ons: [{ id: 1, quantity: 1 }] }] }
   );
   assert.deepEqual(
     buildCartRequestPayload({
       items: [{ ...burger, quantity: 2, addOnIds: ['2', '1'] }],
     }),
-    { items: [{ menu_item_id: 87, quantity: 2, add_on_ids: [1, 2] }] }
+    { items: [{ menu_item_id: 87, quantity: 2, add_ons: [{ id: 1, quantity: 1 }, { id: 2, quantity: 1 }] }] }
   );
 });
 
@@ -130,7 +137,7 @@ test('deal-only and mixed carts serialize a separate deals array', () => {
       deals: [deal],
     }),
     {
-      items: [{ menu_item_id: 87, quantity: 1, add_on_ids: [1, 2] }],
+      items: [{ menu_item_id: 87, quantity: 1, add_ons: [{ id: 1, quantity: 1 }, { id: 2, quantity: 1 }] }],
       deals: [{ deal_id: 501, quantity: 1 }],
     }
   );
@@ -201,4 +208,30 @@ test('editing a cart item replaces selected extras, and deals merge by catalog I
   assert.equal(selectCartDeals(store.getState())[0].quantity, 2);
   assert.equal(selectCartCount(store.getState()), 5);
   assert.equal(selectCartIsEmpty(store.getState()), false);
+});
+
+
+test('per-unit add-on quantities survive editing and serialize for quote and order', () => {
+  const store = configureStore({ reducer: { cart: cartReducer } });
+  store.dispatch(addCartItem({ ...burger, quantity: 2, addOns: [{ ...cheese, quantity: 2 }] }));
+  let item = selectCartItems(store.getState())[0];
+  assert.equal(item.addOns[0].quantity, 2);
+  assert.equal(calculateConfiguredAmount(item.basePrice, item.addOns, item.quantity), 700);
+  const cart = { items: [item] };
+  assert.deepEqual(buildCartRequestPayload(cart), {
+    items: [{ menu_item_id: 87, quantity: 2, add_ons: [{ id: 1, quantity: 2 }] }],
+  });
+  assert.deepEqual(buildOrderRequestPayload(cart).items, buildCartRequestPayload(cart).items);
+  assert.equal(store.dispatch(addCartItem({ ...burger, addOns: [{ ...cheese, quantity: 1 }] })).status, 'configuration-conflict');
+  store.dispatch(updateItem({ ...item, addOns: [{ ...cheese, quantity: 1 }] }));
+  item = selectCartItems(store.getState())[0];
+  assert.equal(item.addOns[0].quantity, 1);
+  assert.equal(calculateConfiguredAmount(item.basePrice, item.addOns, item.quantity), 600);
+  assert.deepEqual(buildCartRequestPayload({ items: [item] }).items[0].add_ons, [{ id: 1, quantity: 1 }]);
+});
+
+test('legacy saved add_on_ids use quantity one and only the new format is sent', () => {
+  const payload = buildCartRequestPayload({ items: [{ ...burger, add_on_ids: [1, 2] }] });
+  assert.deepEqual(payload.items[0].add_ons, [{ id: 1, quantity: 1 }, { id: 2, quantity: 1 }]);
+  assert.equal('add_on_ids' in payload.items[0], false);
 });

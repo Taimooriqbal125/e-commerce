@@ -24,6 +24,7 @@ import {
   updateItem,
 } from '@/features/cart/cart-slice';
 import { calculateConfiguredAmount } from '@/features/cart/cart-pricing';
+import { getCartAddOns } from '@/features/cart/cart-add-ons';
 import { fetchMenuItem } from '@/features/catalog/catalog-service';
 import { useResponsiveMetrics } from '@/hooks/use-responsive-metrics';
 
@@ -66,7 +67,9 @@ export default function FoodScreen() {
   const [attempt, setAttempt] = useState(0);
   const [failedImageUrl, setFailedImageUrl] = useState(null);
   const [quantity, setQuantity] = useState(editingItem?.quantity ?? 1);
-  const [selectedAddOnIds, setSelectedAddOnIds] = useState(editingItem?.addOnIds ?? []);
+  const [addOnQuantities, setAddOnQuantities] = useState(() =>
+    Object.fromEntries(getCartAddOns(editingItem).map(({ id: optionId, quantity: count }) => [optionId, count]))
+  );
 
   useEffect(() => {
     if (!validId) return undefined;
@@ -81,9 +84,11 @@ export default function FoodScreen() {
         const availableOptionIds = new Set(
           result.addOnGroups.flatMap((group) => group.options.map((option) => option.id))
         );
-        setSelectedAddOnIds(
-          (editingItem?.addOnIds ?? []).filter((optionId) => availableOptionIds.has(optionId))
-        );
+        setAddOnQuantities(Object.fromEntries(
+          getCartAddOns(editingItem)
+            .filter((option) => availableOptionIds.has(option.id))
+            .map((option) => [option.id, option.quantity])
+        ));
       })
       .catch((requestError) => {
         if (active) {
@@ -98,7 +103,7 @@ export default function FoodScreen() {
     return () => {
       active = false;
     };
-  }, [attempt, editingItem?.quantity, editingItem?.addOnIds, id, validId]);
+  }, [attempt, editingItem, id, validId]);
 
   const currentDetail = detail?.id === id ? detail : null;
   const item = currentDetail?.item ?? null;
@@ -111,20 +116,20 @@ export default function FoodScreen() {
   const imageFailed = failedImageUrl === item?.imageUrl;
 
   const selectedOptions = item?.addOnGroups.flatMap((group) =>
-    group.options.filter((option) => selectedAddOnIds.includes(option.id))
+    group.options.filter((option) => addOnQuantities[option.id] > 0)
+      .map((option) => ({ ...option, quantity: addOnQuantities[option.id] }))
   ) ?? [];
   const extrasAmount = selectedOptions.reduce(
-    (total, option) => total + Number(option.extraPrice ?? 0),
+    (total, option) => total + Number(option.extraPrice ?? 0) * option.quantity,
     0
   );
   const itemAmount = item ? calculateConfiguredAmount(item.price, selectedOptions, quantity) : 0;
 
-  const toggleAddOn = (option) => {
-    setSelectedAddOnIds((previous) =>
-      previous.includes(option.id)
-        ? previous.filter((idValue) => idValue !== option.id)
-        : [...previous, option.id]
-    );
+  const changeAddOnQuantity = (optionId, change) => {
+    setAddOnQuantities((previous) => ({
+      ...previous,
+      [optionId]: Math.max(0, (previous[optionId] ?? 0) + change),
+    }));
   };
 
   const handleAddToCart = () => {
@@ -279,29 +284,17 @@ export default function FoodScreen() {
                             {group.name}
                           </Text>
                           <Text maxFontSizeMultiplier={1.3} style={styles.optionalLabel}>
-                            Choose extras
+                            Quantity per item
                           </Text>
                         </View>
                         {group.options.map((option, index) => (
-                          <Pressable
-                            accessibilityRole="checkbox"
-                            accessibilityState={{ checked: selectedAddOnIds.includes(option.id) }}
-                            onPress={() => toggleAddOn(option)}
+                          <View
                             key={option.id}
                             style={[
                               styles.optionRow,
                               index === group.options.length - 1 && styles.lastOptionRow,
                             ]}>
                             <View style={styles.optionNameContainer}>
-                              <View
-                                style={[
-                                  styles.checkbox,
-                                  selectedAddOnIds.includes(option.id) && styles.checkboxSelected,
-                                ]}>
-                                {selectedAddOnIds.includes(option.id) ? (
-                                  <Ionicons color={Brand.surface} name="checkmark" size={13} />
-                                ) : null}
-                              </View>
                               <Text maxFontSizeMultiplier={1.3} style={styles.optionName}>
                                 {option.name}
                               </Text>
@@ -309,7 +302,22 @@ export default function FoodScreen() {
                             <Text maxFontSizeMultiplier={1.3} style={styles.optionPrice}>
                               + {option.extraPriceLabel}
                             </Text>
-                          </Pressable>
+                            <View style={styles.quantityControl}>
+                              <Pressable accessibilityLabel={`Remove one ${option.name} per item`}
+                                accessibilityRole="button" disabled={!addOnQuantities[option.id]}
+                                onPress={() => changeAddOnQuantity(option.id, -1)} style={styles.quantityButton}>
+                                <Ionicons color={Brand.primary} name="remove" size={18} />
+                              </Pressable>
+                              <Text accessibilityLiveRegion="polite" style={styles.quantityValue}>
+                                {addOnQuantities[option.id] ?? 0}
+                              </Text>
+                              <Pressable accessibilityLabel={`Add one ${option.name} per item`}
+                                accessibilityRole="button" onPress={() => changeAddOnQuantity(option.id, 1)}
+                                style={styles.quantityButton}>
+                                <Ionicons color={Brand.primary} name="add" size={18} />
+                              </Pressable>
+                            </View>
+                          </View>
                         ))}
                       </View>
                     ))}

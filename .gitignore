@@ -27,8 +27,15 @@ Pods/
 *.p12
 *.key
 *.pem
+*.pfx
 *.xcuserstate
 xcuserdata/
+
+# EAS credentials and Firebase service-account private keys
+credentials.json
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
 
 # Local environment and secrets; keep documented examples
 .env

@@ -1,6 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 import { calculateConfiguredAmount } from './cart-pricing.js';
+import { getCartAddOns } from './cart-add-ons.js';
 
 function normalizeText(value) {
   return (value ?? '').trim();
@@ -24,16 +25,15 @@ function formatPriceLabel(price) {
   return `Rs. ${price.toLocaleString('en-US')}`;
 }
 
-function normalizeAddOns(addOns = []) {
-  if (!Array.isArray(addOns)) return [];
-
-  return addOns
+function normalizeAddOns(item) {
+  return getCartAddOns(item)
     .map((option) => ({
       id: String(option?.id ?? ''),
       name: normalizeText(option?.name),
       extraPrice: normalizePrice(option?.extraPrice ?? option?.extra_price),
+      quantity: option.quantity,
     }))
-    .filter((option) => option.id && option.name)
+    .filter((option) => option.id)
     .sort((left, right) => left.id.localeCompare(right.id, undefined, { numeric: true }));
 }
 
@@ -43,12 +43,12 @@ function toCartItem(item) {
 
   if (!id || !name) return null;
 
-  const addOns = normalizeAddOns(item.addOns);
+  const addOns = normalizeAddOns(item);
   const addOnIds = addOns.length
     ? addOns.map((option) => option.id)
     : [...new Set((Array.isArray(item.addOnIds) ? item.addOnIds : []).map(String))].sort();
   const basePrice = normalizePrice(item.basePrice ?? item.price);
-  const price = addOns.length
+  const price = addOns.some((option) => option.name)
     ? calculateConfiguredAmount(basePrice, addOns)
     : normalizePrice(item.price);
 
@@ -66,10 +66,9 @@ function toCartItem(item) {
   };
 }
 
-function sameAddOns(left = [], right = []) {
-  const leftIds = [...left].map(String).sort();
-  const rightIds = [...right].map(String).sort();
-  return leftIds.length === rightIds.length && leftIds.every((id, index) => id === rightIds[index]);
+function sameAddOns(left, right) {
+  const selection = (item) => getCartAddOns(item).map(({ id, quantity }) => ({ id, quantity }));
+  return JSON.stringify(selection(left)) === JSON.stringify(selection(right));
 }
 
 function toCartDeal(deal) {
@@ -104,7 +103,7 @@ const cartSlice = createSlice({
 
       const existing = state.items.find((item) => item.id === nextItem.id);
       if (existing) {
-        if (!sameAddOns(existing.addOnIds, nextItem.addOnIds)) return;
+        if (!sameAddOns(existing, nextItem)) return;
         existing.quantity += nextItem.quantity;
         return;
       }
@@ -172,7 +171,7 @@ export const addCartItem = (item) => (dispatch, getState) => {
   if (!nextItem) return { status: 'invalid' };
 
   const existing = getState().cart.items.find((entry) => entry.id === nextItem.id);
-  if (existing && !sameAddOns(existing.addOnIds, nextItem.addOnIds)) {
+  if (existing && !sameAddOns(existing, nextItem)) {
     return { status: 'configuration-conflict' };
   }
 

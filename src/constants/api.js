@@ -9,7 +9,10 @@
  */
 const APP_KEY = 'f71f9557-bd1e-4bb4-ab47-4ced95af0a9a';
 
-export const API_BASE_URL = `https://irest.lasanimedia.center/api/v1/app/${APP_KEY}`;
+export const API_ROOT_URL = 'https://irest.lasanimedia.center/api/v1';
+export const API_BASE_URL = `${API_ROOT_URL}/app/${APP_KEY}`;
+
+export const DEVICE_ENDPOINTS = { pushToken: '/devices/push-token' };
 
 export const AUTH_ENDPOINTS = {
   register: '/register',

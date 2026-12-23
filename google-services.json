@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "974967380472",
+    "project_id": "jazzybites-1b878",
+    "storage_bucket": "jazzybites-1b878.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:974967380472:android:346156535b4f48e77b5e0d",
+        "android_client_info": {
+          "package_name": "com.techfridge.ecommerce"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3VLRGz_ykRFrPsJ1ZRi8elej5mIsfy4g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

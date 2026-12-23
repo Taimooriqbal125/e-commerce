@@ -185,19 +185,21 @@ export async function submitOrder(token, payload) {
     throw new AuthError(message, 'delivery_address', { delivery_address: message });
   }
 
-  let response;
-
-  try {
-    response = await axios.post(
-      `${API_BASE_URL}${ORDER_ENDPOINTS.create}`,
-      buildOrderRequestPayload({
+  const orderBody = buildOrderRequestPayload({
         ...payload,
         idempotencyKey,
         deliveryAddress,
         deliveryNotes: normalizeText(payload?.deliveryNotes),
-      }),
-      bearerConfig(token)
-    );
+      });
+  let response;
+
+  try {
+    try {
+      response = await axios.post(`${API_BASE_URL}${ORDER_ENDPOINTS.create}`, orderBody, bearerConfig(token));
+    } catch (error) {
+      if (!['ECONNABORTED', 'ETIMEDOUT'].includes(error?.code) || error?.response) throw error;
+      response = await axios.post(`${API_BASE_URL}${ORDER_ENDPOINTS.create}`, orderBody, bearerConfig(token));
+    }
   } catch (error) {
     const apiError = error?.response?.data?.error;
     if (apiError?.code === 'LOW_STOCK_CONFIRMATION_REQUIRED') {
@@ -215,6 +217,11 @@ export async function submitOrder(token, payload) {
           unit: typeof warning.unit === 'string' ? warning.unit : '',
         }));
       throw stockError;
+    }
+    if (!error?.response) {
+      const timeoutError = new AuthError('Could not confirm your order. Retry to check the same order.');
+      timeoutError.code = 'ORDER_TIMEOUT';
+      throw timeoutError;
     }
     throw normalizeHttpError(error, {
       unauthorizedMessage: 'Please sign in again to place your order.',

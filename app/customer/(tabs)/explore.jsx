@@ -22,6 +22,7 @@ import { useToast } from '@/components/ui/toast';
 import { Brand } from '@/constants/brand';
 import { AppFonts } from '@/constants/fonts';
 import { addCartItem, addDeal } from '@/features/cart/cart-slice';
+import { getDealFilter } from '@/features/catalog/deals-request';
 import { useCatalog } from '@/hooks/use-catalog';
 import { useResponsiveMetrics } from '@/hooks/use-responsive-metrics';
 
@@ -60,6 +61,7 @@ export default function CustomerExploreScreen() {
   const {
     categories,
     error: catalogError,
+    catalogUpdatedAt,
     deals,
     featuredItems,
     hasData: hasCatalogData,
@@ -151,7 +153,13 @@ export default function CustomerExploreScreen() {
           selectedId={selectedCategory}
           title="Categories"
         />
-        <DealsSection deals={deals} onAdd={handleAddDeal} />
+        <DealsSection
+          key={selectedCategory}
+          allDeals={deals}
+          filter={getDealFilter(selectedCategory, categories)}
+          onAdd={handleAddDeal}
+          refreshKey={catalogUpdatedAt}
+        />
 
         {isRefreshing && hasCatalogData ? (
           <Text maxFontSizeMultiplier={1.5} style={styles.refreshText}>
@@ -186,6 +194,7 @@ export default function CustomerExploreScreen() {
     [
       catalogError,
       categories,
+      catalogUpdatedAt,
       deals,
       filteredItems.length,
       handleCategorySelect,
